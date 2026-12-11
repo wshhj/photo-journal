@@ -10,8 +10,9 @@ const samplePhotos = [
   { src: "stairs", title: "午后的影子", category: "城市", alt: "斜照的日光在城市阶梯上留下长长的影子" }
 ].map(photo => ({ ...photo, sample: true, src: "photo-" + photo.src + ".webp" }));
 
-const photos = samplePhotos;
-const cover = defaultCover;
+let photos = samplePhotos;
+let cover = defaultCover;
+let selectedFilter = "全部";
 const grid = document.getElementById("photo-grid");
 const count = document.getElementById("count");
 const filterButtons = Array.from(document.querySelectorAll("[data-filter]"));
@@ -63,6 +64,7 @@ function makePhotoCard(photo, index) {
 }
 
 function showGallery(filter) {
+  selectedFilter = filter;
   filtered = filter === "全部" ? photos : photos.filter(photo => photo.category === filter);
   filterButtons.forEach(button => {
     button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
@@ -143,3 +145,28 @@ window.addEventListener("hashchange", updateNavigation);
 showGallery("全部");
 updateNavigation();
 
+
+async function loadPublishedPhotos() {
+  try {
+    const response = await fetch("public-gallery.json", { cache: "no-cache" });
+    if (!response.ok) throw new Error("Publish manifest unavailable");
+    const manifest = await response.json();
+    if (!Array.isArray(manifest.photos)) throw new Error("Invalid photo manifest");
+    const published = manifest.photos.filter(photo => photo &&
+      typeof photo.src === "string" && /^published-photos\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(photo.src) &&
+      typeof photo.title === "string" && ["风景", "城市", "日常"].includes(photo.category));
+    if (!published.length) return;
+    photos = published;
+    cover = published[0];
+    const coverImage = document.getElementById("cover-image");
+    coverImage.src = cover.src;
+    coverImage.alt = cover.alt || cover.title;
+    document.getElementById("cover-title").textContent = cover.title;
+    document.getElementById("open-cover").setAttribute("aria-label", "查看封面照片：" + cover.title);
+    showGallery(selectedFilter);
+  } catch (error) {
+    console.warn("Unable to load published photos", error);
+  }
+}
+
+loadPublishedPhotos();
